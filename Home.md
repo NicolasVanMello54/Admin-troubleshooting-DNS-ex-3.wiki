@@ -95,6 +95,8 @@ Pour récolter un maximum d'indices sans consulter les fichiers de configuration
 > **[SCREENSHOT 3 : Logs de démarrage `named -g` sur `soa`]**
 > *Glisser-déposer ici ta capture de la console `soa` montrant le chargement des deux zones (`serial 2024111501`).*
 
+
+![Logs de démarrage named -g sur soa](https://github.com/user-attachments/assets/9097da3f-370a-4b65-9a0b-1fc9a631e366)
 * **Déduction :** L'hypothèse d'une erreur sur le serveur `soa` est écartée : ses zones sont valides et actives.
 
 #### 3. Test de résolution avec `dig` sur le serveur `resolver`
