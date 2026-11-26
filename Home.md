@@ -125,6 +125,7 @@ Pour récolter un maximum d'indices sans consulter les fichiers de configuration
 > **[SCREENSHOT 4 : Capture Wireshark sur le lien du `resolver`]**
 > *Glisser-déposer ici ta capture Wireshark montrant les trames 4 et 5 (`Standard query 0xfa69` et `No such name ... SOA a.root-servers.net`).*
 
+![capture wireshark](https://github.com/user-attachments/assets/822b0c2f-4ff0-413e-8f9e-80dd93b05ab9)
 * **Déduction :** Sur la trame 4, le client `192.168.0.11` interroge bien `192.168.0.2` pour `A www.woodytoys.lab`. Sur la trame 5, `192.168.0.2` répond immédiatement `No such name` avec l'autorité `a.root-servers.net`, **sans aucun échange vers `192.168.0.3`**. Le `resolver` traite donc `woodytoys.lab` comme un domaine Internet public.
 
 #### 5. Inspection des logs du service DNS sur le `resolver` (`named -g`)
