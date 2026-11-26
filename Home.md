@@ -63,7 +63,7 @@ Pour récolter un maximum d'indices sans consulter les fichiers de configuration
 
 > **[SCREENSHOT 2 : Sortie de `netstat -tuln` sur le serveur `resolver`]**
 > *Glisser-déposer ici ta capture du terminal `resolver` montrant les ports `192.168.0.2:53` en écoute.*
-<img width="2232" height="1277" alt="f4684a11-d8d9-496b-9a80-10349bcccb4d" src="https://github.com/user-attachments/assets/cf26895d-482d-46f9-a0fe-606e579d90ac" />
+![Sortie de netstat -tuln sur resolver](https://github.com/user-attachments/assets/cf26895d-482d-46f9-a0fe-606e579d90ac)
 
 
 * **Déduction :** Le démon DNS est bien actif et joignable sur le port 53 en TCP et UDP depuis le réseau local. La couche transport est fonctionnelle.
