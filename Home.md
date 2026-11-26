@@ -15,8 +15,9 @@
 
 Voici le schéma représentant l'infrastructure analysée, avec son adressage IP :
 
-> **[SCREENSHOT 1 : Schéma de la topologie GNS3 (`woodytoys.lab`)]**
-> *Glisser-déposer ici ta capture complète du réseau GNS3 avec tous les nœuds allumés en vert.*
+
+<img width="2208" height="1177" alt="image" src="https://github.com/user-attachments/assets/fb03e79d-cbbb-4b90-8d8d-e0420380b3d4" />
+
 
 * **Bug observé (attendu vs obtenu) :** En ouvrant une console sur le poste client `direction` et en testant la résolution du serveur web interne (`dig www.woodytoys.lab` ou `ping www.woodytoys.lab`), on s'attend à obtenir l'adresse IP `192.168.0.4` (`status: NOERROR`). Or, la requête échoue avec le statut **`NXDOMAIN`** (`Name or service not known`).
 
