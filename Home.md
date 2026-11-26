@@ -217,6 +217,12 @@ Pour récolter un maximum d'indices sans consulter les fichiers de configuration
 > **[SCREENSHOT 6 : Validation finale des requêtes `dig` sur `direction`]**
 > *Glisser-déposer ici tes captures du terminal `direction` montrant les trois commandes `dig` en statut `NOERROR`.*
 
+![Validation résolution directe dig www.woodytoys.lab](https://github.com/user-attachments/assets/3d188b7a-a024-4c5f-b891-a82f1eef35fe)
+
+![Validation résolution inverse ](https://github.com/user-attachments/assets/2aac7fea-f7a8-4599-8f66-0cfc30c6b336)
+
+
+
 Le bug est résolu : les utilisateurs du réseau `woodytoys.lab` peuvent accéder aux services internes et naviguer sur Internet.
 
 
