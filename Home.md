@@ -7,34 +7,32 @@
 
 ## 1. Bug Report
 
-* Retour utilisateurs : le directeur et les employés se plaignent de problèmes de connexion Internet et d'accès aux services internes de l'entreprise (`woodytoys.lab`).
-* Le bug est reproductible en utilisant la simulation GNS3 fournie (`Labo-Admin-I-2024-troubleshooting-dns-3`). Pour cela :
-  * Démarrer le logiciel GNS3 et la VM fournie, en s'assurant que cette dernière dispose d'une connectivité Internet.
-  * Démarrer les deux postes clients (`direction`, `atelier`) et les cinq serveurs (`dhcp`, `resolver`, `soa`, `www`, `mail`).
-  * Sur le serveur DHCP : lancer la commande `dhcpd -d` dans le répertoire `/etc/dhcp/`.
-  * Sur les serveurs DNS (`resolver` et `soa`) : lancer la commande `named -g` dans le répertoire `/etc/bind/`.
+* **Description du système :** Infrastructure réseau simulée sous **GNS3** (VM Ubuntu 64 bits) composée de conteneurs Docker Linux (noyau Linux, shell BusyBox v1.30.1, serveur DNS **BIND 9.18.28** et client `dig` 9.18.28).
+* **Retour utilisateurs et circonstances :** Le directeur et les employés se plaignent de problèmes d'accès aux services internes de l'entreprise (`woodytoys.lab`) ainsi que de problèmes de connexion Internet. Le problème est reproductible en lançant la topologie GNS3 (`Labo-Admin-I-2024-troubleshooting-dns-3`) :
+  * Démarrer tous les nœuds du réseau (`router`, `dhcp`, `resolver`, `soa`, `www`, `mail`, `direction`, `atelier`).
+  * Sur le serveur `dhcp` (`192.168.0.1`) : démarrer le service avec `dhcpd -d` dans `/etc/dhcp/`.
+  * Sur les serveurs DNS `resolver` (`192.168.0.2`) et `soa` (`192.168.0.3`) : démarrer le service avec `named -g` dans `/etc/bind/`.
 
 Voici le schéma représentant l'infrastructure analysée, avec son adressage IP :
 
 > **[SCREENSHOT 1 : Schéma de la topologie GNS3 (`woodytoys.lab`)]**
 > *Glisser-déposer ici ta capture complète du réseau GNS3 avec tous les nœuds allumés en vert.*
 
-* Pour mettre en évidence le bug, ouvrir une console sur le poste `direction` et tester l'accès au site web interne de l'entreprise via `ping www.woodytoys.lab` (ou `dig www.woodytoys.lab`) : la résolution échoue.
+* **Bug observé (attendu vs obtenu) :** En ouvrant une console sur le poste client `direction` et en testant la résolution du serveur web interne (`dig www.woodytoys.lab` ou `ping www.woodytoys.lab`), on s'attend à obtenir l'adresse IP `192.168.0.4` (`status: NOERROR`). Or, la requête échoue avec le statut **`NXDOMAIN`** (`Name or service not known`).
 
         root@direction:/# ping www.woodytoys.lab
         ping: www.woodytoys.lab: Name or service not known
 
 ## 2. Collecte des symptômes
 
-Pour les symptômes, nous allons procéder couche par couche : Couche réseau, couche transport puis couche applicative.
+Pour récolter un maximum d'indices sans consulter les fichiers de configuration, nous procédons couche par couche (Couche réseau, Couche transport, Couche applicative) en détaillant chaque outil utilisé.
 
-### Connectivité réseau
+### Couche réseau
 
-Pour vérifier la connectivité IP interne et Internet, on effectue un `ping` vers le serveur web interne (`192.168.0.4`) et vers un hôte distant (`8.8.8.8`), après avoir vérifié que le client a bien reçu son bail DHCP (`192.168.0.11/24`, passerelle `192.168.0.254`).
-
-=> Résultat attendu : Réception de messages ICMP Echo Reply.
-
-=> Résultat obtenu : Les machines répondent bien aux sondes Ping, cfr ci-dessous.
+* **Outils utilisés :** `ip a`, `ip route` et `ping -c 3 192.168.0.4` / `ping -c 3 8.8.8.8`
+* **Machine et paramètres :** Exécutés sur le poste client `direction` (interface `eth0`).
+* **Résultat attendu :** Attribution d'une adresse IP dans le sous-réseau `192.168.0.0/24`, route par défaut via la passerelle `192.168.0.254` et réponses ICMP Echo Reply (`0% packet loss`).
+* **Résultat obtenu :** Après un premier échec DHCP au démarrage avant le lancement manuel de `dhcpd`, le client obtient bien l'IP `192.168.0.11/24` et les pings internes et externes aboutissent sans perte.
 
         root@direction:/# ip a
         10: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN group default qlen 1000
@@ -45,13 +43,14 @@ Pour vérifier la connectivité IP interne et Internet, on effectue un `ping` ve
         default via 192.168.0.254 dev eth0 metric 210
         192.168.0.0/24 dev eth0 proto kernel scope link src 192.168.0.11
 
-**Conclusion : les postes clients disposent bien d'une connectivité IP et le routage fonctionne.**
+* **Déduction :** Le service DHCP et le routage IP (couche 3) fonctionnent normalement. Le problème se situe aux couches supérieures.
 
 ### Couche Transport
 
-Comme nous soupçonnons que le problème se situe au niveau du service DNS, on va s'assurer que les serveurs DNS répondent bien au niveau de la couche transport. Pour cela :
-
-* On vérifie sur le serveur `resolver` (`192.168.0.2`) si le logiciel `named` est bien à l'écoute sur le port TCP/UDP 53, avec la commande `netstat -tuln` (BusyBox) :
+* **Outil utilisé :** `netstat` avec les paramètres `-tuln` (sockets TCP/UDP en écoute, affichage numérique).
+* **Machine :** Serveur `resolver` (`192.168.0.2`).
+* **Résultat attendu :** Le processus DNS doit être en écoute (`LISTEN`) sur le port `53` en TCP et en UDP sur l'interface réseau `192.168.0.2` (ou `0.0.0.0`).
+* **Résultat obtenu :**
 
         / # netstat -tuln
         Active Internet connections (only servers)
@@ -64,27 +63,25 @@ Comme nous soupçonnons que le problème se situe au niveau du service DNS, on v
 > **[SCREENSHOT 2 : Sortie de `netstat -tuln` sur le serveur `resolver`]**
 > *Glisser-déposer ici ta capture du terminal `resolver` montrant les ports `192.168.0.2:53` en écoute.*
 
-Le serveur DNS (`named`) est bien à l'écoute sur le port TCP et UDP 53 sur son interface réseau (`192.168.0.2:53`). Il est donc joignable par les postes clients.
-
-**Conclusion : la couche transport semble fonctionner comme attendu.**
+* **Déduction :** Le démon DNS est bien actif et joignable sur le port 53 en TCP et UDP depuis le réseau local. La couche transport est fonctionnelle.
 
 ### Couche applicative
 
-Puisque les couches 3 et 4 sont fonctionnelles, le problème se situe au niveau applicatif (DNS).
-
-#### Vérification de la configuration du client
-
-On vérifie d'abord que le client `direction` interroge bien le bon serveur DNS en consultant `/etc/resolv.conf` :
+#### 1. Vérification de la configuration DNS du client (`cat /etc/resolv.conf`)
+* **Outil et machine :** Lecture du fichier système `/etc/resolv.conf` sur le client `direction`.
+* **Résultat attendu :** Présence de `nameserver 192.168.0.2` (IP du serveur `resolver`).
+* **Résultat obtenu :**
 
         root@direction:/# cat /etc/resolv.conf
         search woodytoys.lab
         nameserver 192.168.0.2
 
-Le client pointe bien vers `192.168.0.2` (`resolver`). Le service DHCP a donc transmis la bonne configuration DNS.
+* **Déduction :** Le client interroge bien le bon résolveur DNS.
 
-#### Vérification du serveur autoritaire `soa` (`192.168.0.3`)
-
-On soupçonne dans un premier temps que le serveur autoritaire `soa` (`192.168.0.3`), qui héberge la zone interne `woodytoys.lab`, présente une erreur de syntaxe empêchant le chargement de la zone. On inspecte ses logs de démarrage en direct via `named -g` :
+#### 2. Vérification des logs du serveur autoritaire `soa` (`named -g`)
+* **Outil et machine :** Logs en direct de `named` (paramètre `-g` pour l'affichage sur la sortie standard) sur le serveur autoritaire `soa` (`192.168.0.3`).
+* **Résultat attendu :** Écoute sur `192.168.0.3#53` et chargement sans erreur de la zone directe `woodytoys.lab` et de la zone inverse `0.168.192.in-addr.arpa`.
+* **Résultat obtenu :**
 
         26-Nov-2026 17:17:55.046 listening on IPv4 interface eth0, 192.168.0.3#53
         26-Nov-2026 17:17:55.052 zone 0.168.192.in-addr.arpa/IN: loaded serial 2024111501
@@ -95,15 +92,15 @@ On soupçonne dans un premier temps que le serveur autoritaire `soa` (`192.168.0
 > **[SCREENSHOT 3 : Logs de démarrage `named -g` sur `soa`]**
 > *Glisser-déposer ici ta capture de la console `soa` montrant le chargement des deux zones (`serial 2024111501`).*
 
-**Conclusion : le serveur autoritaire `soa` a chargé ses zones directe et inverse sans aucune erreur. Le problème ne vient pas de `soa`.**
+* **Déduction :** L'hypothèse d'une erreur sur le serveur `soa` est écartée : ses zones sont valides et actives.
 
-#### Vérification du fonctionnement du résolveur DNS (`192.168.0.2`)
-
-On teste maintenant la résolution de noms directement depuis le `resolver` vers un domaine externe (`google.com`) puis vers le domaine interne (`www.woodytoys.lab`) à l'aide de l'outil `dig` :
+#### 3. Test de résolution avec `dig` sur le serveur `resolver`
+* **Outil et machine :** Commande `dig google.com` puis `dig www.woodytoys.lab` exécutées directement sur le serveur `resolver` (`192.168.0.2`).
+* **Résultat attendu :** Statut `NOERROR` avec une section `ANSWER` pour les deux requêtes.
+* **Résultat obtenu :**
 
         / # dig google.com
         ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4105
-        ;; flags: qr rd ra; QUERY: 1, ANSWER: 6, AUTHORITY: 0, ADDITIONAL: 1
         ;; ANSWER SECTION:
         google.com.             300     IN      A       142.251.168.113
 
@@ -113,39 +110,41 @@ On teste maintenant la résolution de noms directement depuis le `resolver` vers
         ;; AUTHORITY SECTION:
         .                       10800   IN      SOA     a.root-servers.net. nstld.verisign-grs.com. 2026112600 1800 900 604800 86400
 
-On constate que `google.com` est résolu sans erreur (`NOERROR`), alors que `www.woodytoys.lab` renvoie `NXDOMAIN` avec comme autorité `a.root-servers.net.` (les serveurs racines Internet).
+* **Déduction :** Le `resolver` résout correctement les noms publics via Internet (`google.com`), mais échoue sur le domaine interne `woodytoys.lab` (`NXDOMAIN`) en recevant une réponse négative d'un serveur racine public (`a.root-servers.net.`).
 
-Pour confirmer ce comportement sur le réseau, on lance une capture **Wireshark** sur le lien entre le switch et le `resolver` lors d'un `dig www.woodytoys.lab` depuis `direction` :
+#### 4. Capture et analyse réseau avec Wireshark
+* **Outil et lien :** Capture **Wireshark** lancée sur le lien entre le `Switch` et l'interface `eth0` du serveur `resolver` (`192.168.0.2`) pendant l'exécution de `dig www.woodytoys.lab` sur `direction`.
+* **Résultat attendu :** Après réception de la requête du client (`192.168.0.11` $\rightarrow$ `192.168.0.2`), le `resolver` doit émettre une requête DNS vers le serveur autoritaire interne `soa` (`192.168.0.2` $\rightarrow$ `192.168.0.3`).
+* **Résultat obtenu :**
 
 > **[SCREENSHOT 4 : Capture Wireshark sur le lien du `resolver`]**
-> *Glisser-déposer ici ta capture Wireshark montrant la trame 4 (`Standard query 0xfa69 A www.woodytoys.lab`) et la trame 5 (`Standard query response 0xfa69 No such name A www.woodytoys.lab SOA a.root-servers.net`).*
+> *Glisser-déposer ici ta capture Wireshark montrant les trames 4 et 5 (`Standard query 0xfa69` et `No such name ... SOA a.root-servers.net`).*
 
-Cette trace Wireshark nous montre :
-* **Trame 4 :** Le client `192.168.0.11` envoie bien la requête DNS `A www.woodytoys.lab` au résolveur `192.168.0.2`.
-* **Trame 5 :** Le résolveur `192.168.0.2` répond immédiatement `No such name` en citant l'autorité de la racine Internet (`a.root-servers.net`).
-* **Absence de trafic vers `192.168.0.3` :** Aucune requête n'est transmise au serveur autoritaire interne `soa`.
+* **Déduction :** Sur la trame 4, le client `192.168.0.11` interroge bien `192.168.0.2` pour `A www.woodytoys.lab`. Sur la trame 5, `192.168.0.2` répond immédiatement `No such name` avec l'autorité `a.root-servers.net`, **sans aucun échange vers `192.168.0.3`**. Le `resolver` traite donc `woodytoys.lab` comme un domaine Internet public.
 
-En inspectant les logs de démarrage `named -g` du `resolver`, on observe qu'il ne charge que les zones vides par défaut (`automatic empty zone`) et `managed-keys-zone`, sans aucune mention de `woodytoys.lab` :
+#### 5. Inspection des logs du service DNS sur le `resolver` (`named -g`)
+* **Outil et machine :** Logs de démarrage de `named -g` sur le serveur `resolver` (`192.168.0.2`).
+* **Résultat attendu :** Chargement d'une zone de transfert (`forward` ou `stub`) pour `woodytoys.lab` et `0.168.192.in-addr.arpa`.
+* **Résultat obtenu :** Seules les `automatic empty zone` (RFC 1918) et `managed-keys-zone` apparaissent au démarrage.
 
 > **[SCREENSHOT 5 : Logs de démarrage `named -g` sur `resolver`]**
 > *Glisser-déposer ici ta capture des logs `named -g` du `resolver` montrant les lignes `automatic empty zone` et `all zones loaded`.*
 
-**Conclusion : le résolveur ne sait pas qu'il doit transférer les requêtes `woodytoys.lab` vers le serveur `soa` (`192.168.0.3`) et interroge les serveurs racines publics.**
+* **Déduction :** Aucune zone locale ou règle de transfert pour `woodytoys.lab` n'est chargée par `named` sur le `resolver`.
 
 ## 3. Identification et description du problème
 
-Faisons une synthèse des étapes de l'analyse et leurs conclusions :
+1. **Synthèse et hypothèse :**
+   * La connectivité IP (couche 3), l'attribution DHCP et l'écoute sur le port TCP/UDP 53 (couche 4) sont opérationnelles.
+   * Le serveur autoritaire `soa` (`192.168.0.3`) héberge bien les zones `woodytoys.lab` et `0.168.192.in-addr.arpa`.
+   * Les indices récoltés via `dig`, Wireshark et les logs `named -g` montrent que le serveur `resolver` (`192.168.0.2`) interroge les serveurs racines Internet (`.`) pour résoudre `woodytoys.lab` au lieu de transférer ces requêtes vers `192.168.0.3`.
+   * **Hypothèse :** La configuration BIND du `resolver` ne déclare pas de transfert conditionnel (`type forward`) pour les zones `woodytoys.lab` et `0.168.192.in-addr.arpa` vers `192.168.0.3`.
 
-* La connectivité réseau (couche 3), la configuration IP/DNS fournie par DHCP au client et l'écoute sur le port 53 (couche 4) sont correctes : le problème est à la couche applicative.
-* Le serveur autoritaire `soa` (`192.168.0.3`) fonctionne correctement et héberge bien la zone `woodytoys.lab` ainsi que sa zone inverse.
-* L'output de `dig` et l'analyse Wireshark montrent que le `resolver` (`192.168.0.2`) résout les noms publics (`google.com`) mais interroge les serveurs racines (`.`) pour `woodytoys.lab` au lieu de transférer la requête à `192.168.0.3`.
-* En consultant les logs `named -g` sur le `resolver`, on confirme qu'aucune zone interne n'est chargée.
-
-En consultant les fichiers de configuration `/etc/bind/named.conf.local`, `/etc/bind/named.conf` et `/etc/bind/named.conf.options` sur le `resolver`, on trouve trois éléments :
-
-1. Le fichier `/etc/bind/named.conf.local` est vide (toutes les lignes sont commentées) : aucune zone de transfert (`forward`) n'est définie vers `192.168.0.3`.
-2. Le fichier principal `/etc/bind/named.conf` ne contient pas la directive `include "/etc/bind/named.conf.local";` (ce qui est une erreur classique : modifier `named.conf.local` seul reste sans effet tant qu'il n'est pas inclus dans `named.conf`).
-3. Dans `/etc/bind/named.conf.options`, `dnssec-validation auto;` est activé alors que la zone interne `woodytoys.lab` n'est pas signée.
+2. **Vérification dans les fichiers de configuration :**
+   En consultant `/etc/bind/named.conf.local`, `/etc/bind/named.conf` et `/etc/bind/named.conf.options` sur le `resolver`, on confirme le diagnostic et on relève trois problèmes :
+   * Le fichier `/etc/bind/named.conf.local` est vierge (toutes les lignes sont commentées).
+   * Le fichier principal `/etc/bind/named.conf` ne contient pas la directive `include "/etc/bind/named.conf.local";` (une première tentative d'ajout dans `named.conf.local` seul est donc restée sans effet tant que le fichier n'était pas inclus dans `named.conf`).
+   * Dans `/etc/bind/named.conf.options`, `dnssec-validation auto;` est actif alors que la zone interne `woodytoys.lab` n'est pas signée.
 
         / # cat /etc/bind/named.conf
         options {
@@ -158,39 +157,38 @@ En consultant les fichiers de configuration `/etc/bind/named.conf.local`, `/etc/
                 listen-on-v6 { none; };
                 pid-file "/var/run/named/named.pid";
                 allow-transfer { none; };
-                dnssec-validation no;
+                dnssec-validation auto;
         };
 
         zone "." IN {
                 type hint;
                 file "/usr/share/dns/root.hints";
         };
-        // MANQUE : include "/etc/bind/named.conf.local";
-
-L'origine du bug est donc identifiée.
+        // Absence de : include "/etc/bind/named.conf.local";
 
 ## 4. Proposition de solution
 
-Le problème se solutionne en configurant le transfert conditionnel (`forward`) pour les zones directe et inverse vers `192.168.0.3` sur le serveur `resolver` :
+1. **Changements effectués sur le serveur `resolver` (`192.168.0.2`) :**
+   * Déclaration des zones de transfert directe et inverse vers `192.168.0.3` dans `/etc/bind/named.conf.local` :
 
-1. Ajouter dans `/etc/bind/named.conf.local` :
+         zone "woodytoys.lab" {
+             type forward;
+             forward only;
+             forwarders { 192.168.0.3; };
+         };
 
-        zone "woodytoys.lab" {
-            type forward;
-            forward only;
-            forwarders { 192.168.0.3; };
-        };
+         zone "0.168.192.in-addr.arpa" {
+             type forward;
+             forward only;
+             forwarders { 192.168.0.3; };
+         };
 
-        zone "0.168.192.in-addr.arpa" {
-            type forward;
-            forward only;
-            forwarders { 192.168.0.3; };
-        };
+   * Désactivation de la validation DNSSEC dans `/etc/bind/named.conf.options` (`dnssec-validation no;`).
+   * Ajout de l'inclusion `include "/etc/bind/named.conf.local";` à la fin de `/etc/bind/named.conf`.
+   * Vérification de la syntaxe avec `named-checkconf` et redémarrage du service avec `named -g`.
 
-2. Ajouter l'inclusion `include "/etc/bind/named.conf.local";` à la fin de `/etc/bind/named.conf` et s'assurer que `dnssec-validation no;` est défini dans les options.
-3. Vérifier la syntaxe avec `named-checkconf` et redémarrer le service via `named -g`.
-
-Pour vérifier que le bug est bien corrigé, il suffit de reproduire les requêtes de résolution directe, inverse et externe depuis le poste client `direction` :
+2. **Validation de la résolution :**
+   En reproduisant les requêtes DNS depuis le poste client `direction` (`192.168.0.11`), on obtient désormais le statut **`NOERROR`** pour la résolution directe interne (`dig www.woodytoys.lab`), la résolution inverse (`dig -x 192.168.0.4`) et la résolution externe (`dig google.com`) :
 
         root@direction:/# dig www.woodytoys.lab
         ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 10739
@@ -210,4 +208,6 @@ Pour vérifier que le bug est bien corrigé, il suffit de reproduire les requêt
 > **[SCREENSHOT 6 : Validation finale des requêtes `dig` sur `direction`]**
 > *Glisser-déposer ici tes captures du terminal `direction` montrant les trois commandes `dig` en statut `NOERROR`.*
 
-On peut cette fois constater que les noms internes (`www.woodytoys.lab` et son enregistrement inverse `PTR`) ainsi que les noms externes (`google.com`) sont correctement résolus en IP (`status: NOERROR`). Les utilisateurs peuvent à nouveau accéder aux services de l'entreprise et naviguer sur Internet.
+Le bug est résolu : les utilisateurs du réseau `woodytoys.lab` peuvent accéder aux services internes et naviguer sur Internet.
+
+
