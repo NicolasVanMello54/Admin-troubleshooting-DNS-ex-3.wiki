@@ -136,6 +136,9 @@ Pour récolter un maximum d'indices sans consulter les fichiers de configuration
 > **[SCREENSHOT 5 : Logs de démarrage `named -g` sur `resolver`]**
 > *Glisser-déposer ici ta capture des logs `named -g` du `resolver` montrant les lignes `automatic empty zone` et `all zones loaded`.*
 
+
+![Logs de démarrage named -g sur resolver](https://github.com/user-attachments/assets/4fe906c9-9517-4c38-9548-d5282faf4da5)
+
 * **Déduction :** Aucune zone locale ou règle de transfert pour `woodytoys.lab` n'est chargée par `named` sur le `resolver`.
 
 ## 3. Identification et description du problème
