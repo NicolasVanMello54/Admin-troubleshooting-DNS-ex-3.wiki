@@ -3,7 +3,7 @@
 * Auteur(s) : Nicolas Van Mello
 * Date : 26 novembre 2026
 * Exercice : Situation 3
-* Usage des IAG : Utilisation d'un assistant IA pour la vérification de la syntaxe BIND et la structuration du rapport selon le template.
+* Usage des IAG : Utilisation d'un assistant IA pour la vérification de l'orthographe et la structuration du rapport selon le template.
 
 ## 1. Bug Report
 
