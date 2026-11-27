@@ -3,7 +3,7 @@
 - Auteur(s) : Nicolas Van Mello
 - Date : 26 novembre 2026
 - Exercice : Situation 3
-- Usage des IAG : Utilisation d'un assistant IA (Gemini) pour m'aider à structurer ma démarche et vérifier la syntaxe BIND9 (détails en annexe).
+- Usage des IAG : Utilisation d'un assistant IA (Gemini) pour la vérification de l'orthographe et la structuration du rapport selon le template.
 
 ---
 
