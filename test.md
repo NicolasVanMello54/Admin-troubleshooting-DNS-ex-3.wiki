@@ -9,7 +9,7 @@
 
 ## 1. Bug Report
 
-Le labo tourne dans une simulation réseau sous GNS3 (VM Ubuntu 64 bits) composée de conteneurs Docker Linux sous BusyBox v1.30.1 et de serveurs DNS BIND 9.18.28. Le directeur et les employés de l'entreprise signalent qu'ils n'arrivent plus à accéder aux services internes du domaine woodytoys.lab et rencontrent des soucis pour naviguer sur Internet.
+ Le directeur et les employés de l'entreprise signalent qu'ils n'arrivent plus à accéder aux services internes du domaine woodytoys.lab et rencontrent des soucis pour naviguer sur Internet.
 
 Pour reproduire le problème, il suffit de démarrer l'ensemble des équipements du labo (router, dhcp, resolver, soa, www, mail, direction et atelier), puis de lancer manuellement le service DHCP sur dhcp avec la commande `dhcpd -d` depuis `/etc/dhcp/` et le service DNS sur resolver et soa avec `named -g` depuis `/etc/bind/`.
 
@@ -24,7 +24,7 @@ Une fois l'environnement démarré, un test depuis le poste direction montre que
 
 ## 2. Collecte des symptômes
 
-Afin d'identifier l'origine de la panne sans ouvrir directement les fichiers de configuration, j'ai procédé étape par étape en remontant les couches réseau.
+Afin d'identifier l'origine de la panne, j'ai procédé étape par étape en remontant les couches réseau.
 
 ### Couche réseau
 
@@ -71,7 +71,8 @@ Le poste client pointe bien vers 192.168.0.2.
 
 Ma première piste s'est portée sur le serveur autoritaire soa (192.168.0.3), chargé d'héberger les zones de woodytoys.lab. En observant sa console de démarrage via `named -g`, on constate pourtant que les zones directe et inverse se chargent sans erreur (numéro de série 2024111501) et que le service passe bien à l'état running. Les quelques alertes network unreachable visibles dans les logs concernent uniquement des tentatives IPv6 vers les serveurs racines, ce qui est normal dans ce labo configuré uniquement en IPv4.
 
-> **[GLISSE ICI TA CAPTURE `Screenshot 2026-11-26 181809.jpg` (logs soa) ET CONVERTIS LA BALISE EN `![Logs soa](URL)`]**
+>
+Logs SOA
 ![Logs de démarrage named -g sur soa](https://github.com/user-attachments/assets/9097da3f-370a-4b65-9a0b-1fc9a631e366)
 
 Le serveur soa étant hors de cause, j'ai testé la résolution directement sur resolver avec les commandes `dig google.com` et `dig www.woodytoys.lab`. Alors que la requête externe renvoie bien un statut NOERROR, la requête interne échoue avec un statut NXDOMAIN et cite a.root-servers.net. dans la section d'autorité.
@@ -84,12 +85,12 @@ Le serveur soa étant hors de cause, j'ai testé la résolution directement sur 
 
 Une capture Wireshark réalisée sur le lien entre le switch et resolver confirme ce comportement :
 
-> **[GLISSE ICI TA CAPTURE WIRESHARK (trames 4 et 5) ET CONVERTIS LA BALISE EN `![Capture Wireshark](URL)`]**
+
 ![capture wireshark](https://github.com/user-attachments/assets/822b0c2f-4ff0-413e-8f9e-80dd93b05ab9)
 
 Sur la trame 4, le client 192.168.0.11 envoie sa requête pour www.woodytoys.lab à 192.168.0.2. Sur la trame 5, le résolveur lui répond immédiatement No such name en citant les serveurs racines publics, sans envoyer le moindre paquet vers le serveur autoritaire 192.168.0.3. Enfin, les logs `named -g` du résolveur montrent qu'il ne charge que les zones vides par défaut (automatic empty zone).
 
-> **[GLISSE ICI TA CAPTURE `Screenshot 2026-11-26 182558.jpg` (logs resolver) ET CONVERTIS LA BALISE EN `![Logs resolver](URL)`]**
+Logs resolver
 ![Logs de démarrage named -g sur resolver](https://github.com/user-attachments/assets/4fe906c9-9517-4c38-9548-d5282faf4da5)
 
 On en déduit que le résolveur ignore l'existence du serveur autoritaire local et tente de résoudre le domaine interne sur Internet.
@@ -144,7 +145,8 @@ J'ai ensuite désactivé la validation DNSSEC en passant `dnssec-validation` à 
 
 Les résolutions directe (`dig www.woodytoys.lab` vers 192.168.0.4), inverse (`dig -x 192.168.0.4` vers www.woodytoys.lab.) et externe (`dig google.com`) renvoient toutes désormais un statut NOERROR :
 
-> **[GLISSE ICI TES 2 CAPTURES FINALES `dig` SUR direction ET CONVERTIS LES BALISES EN `![Validation dig](URL)`]**
+
+Logs directeur
 ![Validation résolution directe dig www.woodytoys.lab](https://github.com/user-attachments/assets/3d188b7a-a024-4c5f-b891-a82f1eef35fe)
 
 ![Validation résolution inverse ](https://github.com/user-attachments/assets/2aac7fea-f7a8-4599-8f66-0cfc30c6b336)
