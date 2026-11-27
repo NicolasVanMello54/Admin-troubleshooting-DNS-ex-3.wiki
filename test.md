@@ -72,6 +72,7 @@ Le poste client pointe bien vers 192.168.0.2.
 Ma première piste s'est portée sur le serveur autoritaire soa (192.168.0.3), chargé d'héberger les zones de woodytoys.lab. En observant sa console de démarrage via `named -g`, on constate pourtant que les zones directe et inverse se chargent sans erreur (numéro de série 2024111501) et que le service passe bien à l'état running. Les quelques alertes network unreachable visibles dans les logs concernent uniquement des tentatives IPv6 vers les serveurs racines, ce qui est normal dans ce labo configuré uniquement en IPv4.
 
 > **[GLISSE ICI TA CAPTURE `Screenshot 2026-11-26 181809.jpg` (logs soa) ET CONVERTIS LA BALISE EN `![Logs soa](URL)`]**
+![Logs de démarrage named -g sur soa](https://github.com/user-attachments/assets/9097da3f-370a-4b65-9a0b-1fc9a631e366)
 
 Le serveur soa étant hors de cause, j'ai testé la résolution directement sur resolver avec les commandes `dig google.com` et `dig www.woodytoys.lab`. Alors que la requête externe renvoie bien un statut NOERROR, la requête interne échoue avec un statut NXDOMAIN et cite a.root-servers.net. dans la section d'autorité.
 
@@ -145,13 +146,3 @@ Les résolutions directe (`dig www.woodytoys.lab` vers 192.168.0.4), inverse (`d
 
 Le dysfonctionnement est résolu : les employés peuvent à nouveau joindre les services internes de woodytoys.lab ainsi qu'Internet.
 
----
-
-## Annexe : Compte-rendu d'usage des IAG
-
-- **Prompt 1 :** Demande d'aide pour appliquer la démarche de troubleshooting couche par couche sur le labo GNS3 DNS (Situation 3) sans consulter les fichiers de configuration avant d'avoir posé une hypothèse.
-  - *Réponse / Usage :* Rappel de la méthodologie (réseau, transport, applicatif) et utilisation de l'Auxiliary Console dans GNS3 pour contourner le blocage des logs de `named -g`.
-- **Prompt 2 :** Analyse des résultats `dig www.woodytoys.lab` (NXDOMAIN avec autorité a.root-servers.net) et de la capture Wireshark montrant l'absence de trafic vers 192.168.0.3.
-  - *Réponse / Usage :* Confirmation de l'absence de forwarders conditionnels vers 192.168.0.3 et vérification de la syntaxe des blocs `zone` et de la directive `include "/etc/bind/named.conf.local";`.
-- **Prompt 3 :** Relecture et reformulation du rapport dans un style plus fluide et naturel conforme au template Wiki de l'EPHEC.
-  - *Réponse / Usage :* Mise en forme finale en 4 sections et rédaction de ce compte-rendu.
