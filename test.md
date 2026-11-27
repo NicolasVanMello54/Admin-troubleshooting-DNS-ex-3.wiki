@@ -85,10 +85,12 @@ Le serveur soa étant hors de cause, j'ai testé la résolution directement sur 
 Une capture Wireshark réalisée sur le lien entre le switch et resolver confirme ce comportement :
 
 > **[GLISSE ICI TA CAPTURE WIRESHARK (trames 4 et 5) ET CONVERTIS LA BALISE EN `![Capture Wireshark](URL)`]**
+![capture wireshark](https://github.com/user-attachments/assets/822b0c2f-4ff0-413e-8f9e-80dd93b05ab9)
 
 Sur la trame 4, le client 192.168.0.11 envoie sa requête pour www.woodytoys.lab à 192.168.0.2. Sur la trame 5, le résolveur lui répond immédiatement No such name en citant les serveurs racines publics, sans envoyer le moindre paquet vers le serveur autoritaire 192.168.0.3. Enfin, les logs `named -g` du résolveur montrent qu'il ne charge que les zones vides par défaut (automatic empty zone).
 
 > **[GLISSE ICI TA CAPTURE `Screenshot 2026-11-26 182558.jpg` (logs resolver) ET CONVERTIS LA BALISE EN `![Logs resolver](URL)`]**
+![Logs de démarrage named -g sur resolver](https://github.com/user-attachments/assets/4fe906c9-9517-4c38-9548-d5282faf4da5)
 
 On en déduit que le résolveur ignore l'existence du serveur autoritaire local et tente de résoudre le domaine interne sur Internet.
 
@@ -143,6 +145,9 @@ J'ai ensuite désactivé la validation DNSSEC en passant `dnssec-validation` à 
 Les résolutions directe (`dig www.woodytoys.lab` vers 192.168.0.4), inverse (`dig -x 192.168.0.4` vers www.woodytoys.lab.) et externe (`dig google.com`) renvoient toutes désormais un statut NOERROR :
 
 > **[GLISSE ICI TES 2 CAPTURES FINALES `dig` SUR direction ET CONVERTIS LES BALISES EN `![Validation dig](URL)`]**
+![Validation résolution directe dig www.woodytoys.lab](https://github.com/user-attachments/assets/3d188b7a-a024-4c5f-b891-a82f1eef35fe)
+
+![Validation résolution inverse ](https://github.com/user-attachments/assets/2aac7fea-f7a8-4599-8f66-0cfc30c6b336)
 
 Le dysfonctionnement est résolu : les employés peuvent à nouveau joindre les services internes de woodytoys.lab ainsi qu'Internet.
 
